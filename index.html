@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>КРС-Калькулятор · вероятность кардиоренального синдрома II типа у детей</title>
+<meta name="claude:search" content="Медицинский калькулятор вероятности кардиоренального синдрома II типа у детей с хронической сердечной недостаточностью. Врач вводит показатели УЗИ сонных артерий, СМАД, ХМ-ЭКГ или биохимии и получает вероятность, зону риска, интерпретацию и графики. Есть второй этап с биомаркерами, описание модели, журнал расчётов и печать заключения.">
+<!--
+  Программа для ЭВМ «Калькулятор для расчёта вероятности развития кардиоренального синдрома II типа у детей»
+  Версия 1.0 (2026)
+  Авторы: [указать]
+  Правообладатель: [указать]
+  Язык: HTML5, CSS3, JavaScript (ECMAScript 2017). Среда выполнения: любой современный веб-браузер
+  (Chrome, Edge, Firefox, Safari, Яндекс Браузер) в ОС Windows, macOS, Linux, Android, iOS. Работает без сети и без сервера.
+-->
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="logo" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M8.5 11h2l1-2 1.5 4 1-2h1.5"/></svg>
+    </div>
+    <div class="brand"><b>КРС-Калькулятор</b><span>Вероятность кардиоренального синдрома II типа у детей с ХСН · версия <span id="ver"></span></span></div>
+    <div class="top-actions">
+      <button class="btn ghost" id="themeBtn" title="Светлая / тёмная тема" aria-label="Сменить тему">Тёмная тема</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="calc" aria-selected="true">Расчёт</button>
+    <button role="tab" data-tab="stage2" aria-selected="false">Этап 2 · Биомаркеры</button>
+    <button role="tab" data-tab="algo" aria-selected="false">Алгоритм</button>
+    <button role="tab" data-tab="model" aria-selected="false">Модель и валидация</button>
+    <button role="tab" data-tab="journal" aria-selected="false">Журнал <span class="badge" id="jCount">0</span></button>
+    <button role="tab" data-tab="help" aria-selected="false">Справка</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ РАСЧЁТ ============ -->
+<section class="tab on" id="tab-calc">
+  <div class="print-only">
+    <h2>Заключение: вероятность кардиоренального синдрома II типа</h2>
+    <p class="small" id="printMeta"></p>
+    <div id="printVals"></div>
+  </div>
+  <div class="grid g-calc">
+    <div class="card sticky no-print-border" id="inputCard">
+      <h3>Данные пациента</h3>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+        <label class="f" style="grid-column:1/3;margin:0"><span class="l">Пациент (ФИО или код)</span>
+          <div class="inp"><input id="pid" placeholder="например, И-024" autocomplete="off"></div></label>
+        <label class="f" style="margin:0"><span class="l">Возраст</span>
+          <div class="inp"><input id="age" inputmode="decimal" placeholder="1–17"><span class="u">лет</span></div></label>
+        <label class="f" style="margin:0"><span class="l">ФК ХСН</span>
+          <div class="inp"><select id="fk"><option value="">—</option><option>I</option><option>II</option><option>III</option><option>IV</option></select></div></label>
+      </div>
+      <div id="ageHint" class="hint"></div>
+      <div class="sep"></div>
+      <div class="row" style="justify-content:space-between"><h4>Модель</h4><span class="tiny muted" id="modelNote"></span></div>
+      <div class="seg" style="margin-top:6px" role="group" aria-label="Выбор модели">
+        <button data-model="A" aria-pressed="true">Модель А · полная</button>
+        <button data-model="B" aria-pressed="false">Модель Б · упрощённая</button>
+      </div>
+      <div id="inputs"></div>
+      <details style="margin-top:10px">
+        <summary class="small">Поправка на частоту КРС в вашей популяции</summary>
+        <p class="tiny muted">В исследовании КРС был у 50% детей. Если в вашей практике КРС встречается реже, вероятность будет пересчитана по формуле Байеса (сдвиг свободного члена модели).</p>
+        <div class="row"><input type="range" id="prev" min="5" max="50" step="1" value="50" style="flex:1"><span class="num" id="prevV" style="width:48px;text-align:right">50%</span></div>
+      </details>
+      <div class="sep"></div>
+      <div class="row">
+        <button class="btn pri" id="saveBtn">＋ В журнал</button>
+        <button class="btn" id="printBtn">⎙ Печать / PDF</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost small" data-ex="1">Пример: КРС</button>
+        <button class="btn ghost small" data-ex="0">Пример: ХСН без КРС</button>
+        <button class="btn ghost small" id="clearBtn">Очистить</button>
+      </div>
+      <div id="saveMsg" class="hint"></div>
+    </div>
+
+    <div>
+      <div class="card" id="resCard">
+        <div id="resEmpty" class="empty">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8"/></svg>
+          <p>Введите значения показателей слева — расчёт выполняется автоматически.</p>
+          <p class="small">Или нажмите «Пример», чтобы посмотреть, как выглядит заключение.</p>
+        </div>
+        <div id="resBody" style="display:none">
+          <div class="res-head">
+            <div>
+              <div class="small muted">Вероятность КРС II типа · модель <span id="rModel"></span></div>
+              <div class="bignum num" id="rP"></div>
+              <div class="small muted num" id="rCI"></div>
+            </div>
+            <div style="flex:1;min-width:260px">
+              <div id="rZone"></div>
+              <div id="gauge" style="margin-top:10px"></div>
+            </div>
+          </div>
+          <div class="kpis" id="rKpis"></div>
+          <div id="rInterp" style="margin-top:14px"></div>
+        </div>
+      </div>
+
+      <div id="charts" style="display:none">
+        <div class="grid g2" style="margin-top:16px">
+          <div class="card">
+            <h3>Что повлияло на результат</h3>
+            <p class="tiny muted">Вклад каждого показателя в логарифм шанса относительно «среднего» пациента исследования. Вправо — повышает вероятность КРС, влево — снижает.</p>
+            <div id="chContrib"></div>
+          </div>
+          <div class="card">
+            <h3>Пациент среди детей исследования</h3>
+            <p class="tiny muted">Распределение вероятности, рассчитанной моделью, у детей с КРС и без КРС (n = <span id="nAll"></span>). Вертикальная линия — ваш пациент.</p>
+            <div class="legend"><span><i style="background:var(--s-hf)"></i>ХСН без КРС</span><span><i style="background:var(--s-krs)"></i>КРС II типа</span></div>
+            <div id="chDist"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>Показатели пациента в сравнении с группами</h3>
+          <p class="tiny muted">Ящики — межквартильный размах (25–75-й перцентиль), черта — медиана, усы — минимум и максимум в группе. Ромб — значение пациента.</p>
+          <div class="legend"><span><i style="background:var(--s-hf)"></i>ХСН без КРС</span><span><i style="background:var(--s-krs)"></i>КРС II типа</span><span>◆ пациент</span></div>
+          <div class="mini-g" id="chBoxes"></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>Анализ «что если»</h3>
+          <p class="tiny muted">Как изменится вероятность КРС при изменении одного показателя, если остальные останутся прежними. Цветные полосы — зоны риска, точка — текущее значение.</p>
+          <div class="mini-g" id="chWhatIf"></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>Расчёт по шагам</h3>
+          <div id="steps"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ЭТАП 2 ============ -->
+<section class="tab" id="tab-stage2">
+  <div class="grid g-calc">
+    <div class="card sticky">
+      <h3>Этап 2 · углублённое обследование</h3>
+      <p class="small muted">Проводится детям с высокой (и, по решению врача, промежуточной) вероятностью КРС на этапе 1. Пороги получены ROC-анализом (индекс Юдена) в исследовании.</p>
+      <div id="s2inputs"></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost small" id="s2clear">Очистить</button></div>
+    </div>
+    <div>
+      <div class="card"><h3>Результат</h3><div id="s2res"><div class="empty">Введите хотя бы один биомаркер.</div></div></div>
+      <div class="card"><h3>Значения относительно порогов</h3>
+        <p class="tiny muted">Шкала — значение, делённое на пороговое (1,0 = порог). Отметки — медианы групп в исследовании.</p>
+        <div class="legend"><span><i style="background:var(--s-hf)"></i>медиана ХСН без КРС</span><span><i style="background:var(--s-krs)"></i>медиана КРС</span><span>◆ пациент</span></div>
+        <div id="s2chart"></div></div>
+      <div class="card"><h3>Диагностические характеристики биомаркеров</h3><div id="s2table"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ АЛГОРИТМ ============ -->
+<section class="tab" id="tab-algo">
+  <div class="card">
+    <h2 style="margin-bottom:6px">Двухэтапный алгоритм ранней диагностики КРС II типа у детей с ХСН</h2>
+    <p class="muted small">Алгоритм применяется при диспансерном наблюдении детей 1–17 лет с хронической сердечной недостаточностью.</p>
+    <div class="flow" style="margin-top:14px;max-width:860px">
+      <div class="fbox"><h4>Пациент: ребёнок с ХСН (ФК I–III)</h4><p class="small muted">Без острых состояний и первичной патологии почек.</p></div>
+      <div class="farrow">↓</div>
+      <div class="fbox"><h4>Этап 1 · рутинное обследование</h4>
+        <div class="grid g2" style="gap:10px;margin-top:6px">
+          <div><b class="small">Модель А (предпочтительно)</b><ul class="clean small"><li>Дуплексное сканирование ОСА: Ved справа</li><li>ТКИМ левой ОСА</li><li>СМАД: среднесуточное САД</li><li>ХМ-ЭКГ: средняя ЧСС днём</li></ul></div>
+          <div><b class="small">Модель Б (если нет УЗДС и СМАД)</b><ul class="clean small"><li>ХМ-ЭКГ: средняя ЧСС днём</li><li>КФК сыворотки</li><li>СКФ</li></ul></div>
+        </div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox"><h4>Расчёт вероятности КРС в «КРС-Калькуляторе»</h4></div>
+      <div class="farrow">↓</div>
+      <div class="grid g3" style="gap:10px" id="algoZones"></div>
+      <div class="farrow">↓</div>
+      <div class="fbox"><h4>Этап 2 · углублённое обследование</h4><p class="small">Ренин, альдостерон, ангиотензин II, АПФ, sFlt-1, VEGF-A в сыворотке и моче, CAVI, СМАД (ДАД), консультация нефролога. Подтверждение КРС — по совокупности клинико-лабораторных данных.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ МОДЕЛЬ ============ -->
+<section class="tab" id="tab-model">
+  <div class="card">
+    <h2>Модели и их проверка</h2>
+    <p class="small muted">Многофакторная логистическая регрессия с пенализацией Фирта. Обучающая выборка: дети с ХСН, <span id="mN"></span>. Внутренняя валидация — бутстрэп (1000 выборок).</p>
+    <div class="grid g2" style="margin-top:12px">
+      <div><h3>Модель А</h3><div class="eq" id="eqA"></div><div id="coefA" style="margin-top:10px"></div></div>
+      <div><h3>Модель Б</h3><div class="eq" id="eqB"></div><div id="coefB" style="margin-top:10px"></div></div>
+    </div>
+    <p class="tiny muted">P = 1 / (1 + e<sup>−z</sup>). ОШ — отношение шансов на 1 единицу показателя; p — тест отношения пенализованного правдоподобия.</p>
+  </div>
+  <div class="card"><h3>Качество моделей</h3><div id="perfTable"></div></div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><h3>ROC-кривые</h3><div class="legend"><span><i class="ln" style="background:var(--s-hf)"></i>Модель А</span><span><i class="ln" style="background:var(--s-krs)"></i>Модель Б</span></div><div id="chRoc"></div></div>
+    <div class="card"><h3>Калибровка</h3><div class="legend"><span><i class="ln" style="background:var(--s-hf)"></i>Модель А</span><span><i class="ln" style="background:var(--s-krs)"></i>Модель Б</span></div><div id="chCal"></div></div>
+    <div class="card"><h3>Кривая принятия решений</h3><div class="legend"><span><i class="ln" style="background:var(--s-hf)"></i>А</span><span><i class="ln" style="background:var(--s-krs)"></i>Б</span><span><i class="ln" style="background:var(--text-3)"></i>Обследовать всех</span></div><div id="chDca"></div></div>
+  </div>
+  <div class="card"><h3>Характеристики при разных порогах вероятности</h3>
+    <div class="seg" style="max-width:320px;margin-bottom:10px" id="thrSeg"><button data-m="A" aria-pressed="true">Модель А</button><button data-m="B" aria-pressed="false">Модель Б</button></div>
+    <div id="thrTable"></div></div>
+  <div class="card"><h3>Ограничения</h3>
+    <ul class="clean small">
+      <li>Модели построены на данных одного центра (n = <span class="nAll2"></span>) с равным числом детей с КРС и без КРС; внешняя валидация на независимой выборке не проводилась.</li>
+      <li>Прогностическая ценность положительного и отрицательного результата зависит от частоты КРС в популяции — используйте поправку на частоту.</li>
+      <li>Вне диапазона значений, наблюдавшихся в исследовании, точность модели не установлена; программа предупреждает о таких значениях.</li>
+      <li>Результат — вспомогательная информация для врача и не является диагнозом.</li>
+    </ul></div>
+</section>
+
+<!-- ============ ЖУРНАЛ ============ -->
+<section class="tab" id="tab-journal">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Журнал расчётов</h3>
+      <div class="row"><button class="btn" id="jCsv">⇩ Экспорт CSV</button><button class="btn" id="jJson">⇩ Резервная копия</button><label class="btn">⇧ Восстановить<input type="file" id="jImport" accept=".json" hidden></label><button class="btn" id="jClear">Очистить журнал</button></div></div>
+    <p class="tiny muted">Записи хранятся только в этом браузере на этом компьютере и никуда не передаются.</p>
+    <div id="jTable"></div>
+  </div>
+  <div class="card"><h3>Сводка по журналу</h3><div id="jSummary"></div></div>
+</section>
+
+<!-- ============ СПРАВКА ============ -->
+<section class="tab" id="tab-help">
+  <div class="grid g2">
+    <div class="card">
+      <h3>Как пользоваться</h3>
+      <ol class="small">
+        <li>Выберите модель: А — если выполнены дуплексное сканирование сонных артерий, СМАД и ХМ-ЭКГ; Б — если доступны только ХМ-ЭКГ и биохимия крови.</li>
+        <li>Введите значения показателей в указанных единицах (десятичный разделитель — точка или запятая).</li>
+        <li>Оцените вероятность, зону риска и рекомендации. Ниже — графики вклада показателей и сравнение с группами исследования.</li>
+        <li>При высокой вероятности перейдите на вкладку «Этап 2» и внесите результаты углублённого обследования.</li>
+        <li>Сохраните расчёт в журнал или распечатайте заключение (кнопка «Печать / PDF»).</li>
+      </ol>
+      <h3 style="margin-top:14px">Показатели и методы измерения</h3>
+      <table class="t small" id="helpVars"></table>
+    </div>
+    <div class="card">
+      <h3>О программе</h3>
+      <p class="small"><b>Калькулятор для расчёта вероятности развития кардиоренального синдрома II типа у детей</b> (КРС-Калькулятор), версия <span class="verS"></span>.</p>
+      <p class="small">Программа рассчитывает вероятность КРС II типа у детей с хронической сердечной недостаточностью по многофакторным логистическим моделям, разработанным в диссертационном исследовании «Клинико-параклиническая характеристика кардиоренального синдрома II типа у детей», интерпретирует результат по зонам риска, показывает вклад показателей и поддерживает двухэтапный алгоритм ранней диагностики.</p>
+      <p class="small">Авторы: [указать]. Правообладатель: [указать].</p>
+      <p class="small">Работает в браузере без подключения к сети; данные пациентов не покидают компьютер.</p>
+      <div class="callout warn small"><b>Важно.</b> Программа является средством поддержки принятия врачебных решений и не заменяет клиническое обследование. Решение о диагнозе и тактике принимает лечащий врач.</div>
+      <h3 style="margin-top:14px">Сокращения</h3>
+      <p class="small">КРС — кардиоренальный синдром; ХСН — хроническая сердечная недостаточность; ФК — функциональный класс; ОСА — общая сонная артерия; Ved — конечная диастолическая скорость кровотока; ТКИМ — толщина комплекса интима–медиа; СМАД — суточное мониторирование АД; САД/ДАД — систолическое/диастолическое АД; ХМ-ЭКГ — холтеровское мониторирование ЭКГ; КФК — креатинфосфокиназа; СКФ — скорость клубочковой фильтрации; АПФ — ангиотензинпревращающий фермент; sFlt-1 — растворимая fms-подобная тирозинкиназа-1; VEGF-A — фактор роста эндотелия сосудов A; CAVI — сердечно-лодыжечный сосудистый индекс; Se/Sp — чувствительность/специфичность; ПЦПР/ПЦОР — прогностическая ценность положительного/отрицательного результата; AUC — площадь под ROC-кривой.</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer>КРС-Калькулятор · версия <span class="verS"></span> · средство поддержки врачебных решений, не является диагнозом · данные хранятся только на этом устройстве</footer>
+<div id="tip" role="tooltip"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
